@@ -1,11 +1,12 @@
 import Foundation
 import Cocoa
+import CryptoKit
 
 public enum GifProvider: String, CaseIterable, Identifiable {
     case all = "All"
-    case tenor = "Tenor"
-    case giphy = "Giphy"
-    
+    case gifs = "GIFs"
+    case stickers = "Stickers"
+
     public var id: String { self.rawValue }
 }
 
@@ -19,12 +20,12 @@ public struct GifItem: Identifiable, Hashable, Equatable, Codable {
     public let source: String
     public let width: CGFloat
     public let height: CGFloat
-    
+
     public var aspectRatio: CGFloat {
         guard height > 0 else { return 1.0 }
         return width / height
     }
-    
+
     public init(
         id: String = UUID().uuidString,
         title: String,
@@ -32,7 +33,7 @@ public struct GifItem: Identifiable, Hashable, Equatable, Codable {
         fullUrl: String,
         category: String = "Reactions",
         keywords: [String] = [],
-        source: String = "Tenor",
+        source: String = "Giphy",
         width: CGFloat = 200,
         height: CGFloat = 200
     ) {
@@ -50,18 +51,20 @@ public struct GifItem: Identifiable, Hashable, Equatable, Codable {
 
 public class GifService: ObservableObject {
     public static let shared = GifService()
-    
+
     // Memory cache for downloaded GIF raw data
     private let memoryCache = NSCache<NSString, NSData>()
-    
+
     // Disk cache directory
     private let cacheDirectory: URL
-    
-    // Provider API Keys
-    private let tenorApiKey = "LIVDSRZULELA"
-    private let tenorClientKey = "swiftmoji_mac"
-    private let giphyApiKey = "sXpGFDGZs0Dv1mmNFvYaGUvYwKX0PWIh" // Giphy public SDK key
-    
+
+    // Giphy API Key (Tenor public APIs were discontinued)
+    private let giphyApiKey = "sXpGFDGZs0Dv1mmNFvYaGUvYwKX0PWIh"
+
+    // Custom GIF Shortcut persistence keys
+    private let customGifMapKey = "customGifShortcutsMap"       // [shortcode: gifId]
+    private let customGifCatalogKey = "customGifCatalogItems"   // [gifId: Data(GifItem)]
+
     // Categories matching Gboard reaction chips
     public static let reactionCategories: [String] = [
         "Trending",
@@ -83,19 +86,18 @@ public class GifService: ObservableObject {
         "Coffee",
         "Sleepy"
     ]
-    
-    // Rich Curated Library of 100+ Popular GIFs
+
+    // Curated catalog with verified HTTP 200 Giphy CDN assets for instant offline fallback
     public let curatedCatalog: [GifItem]
-    
+
     private init() {
         memoryCache.countLimit = 250
         memoryCache.totalCostLimit = 150 * 1024 * 1024 // 150 MB
-        
+
         let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first!
         cacheDirectory = caches.appendingPathComponent("com.amitsarkar.Swiftmoji/GifCache", isDirectory: true)
         try? FileManager.default.createDirectory(at: cacheDirectory, withIntermediateDirectories: true)
-        
-        // Comprehensive categorized catalog
+
         self.curatedCatalog = [
             // MARK: - 1. Trending & Pop Culture
             GifItem(
@@ -110,8 +112,8 @@ public class GifService: ObservableObject {
             GifItem(
                 id: "leonardo_cheers",
                 title: "Gatsby Cheers",
-                previewUrl: "https://media.giphy.com/media/GCLlQnV7dXY2KGmpRh/giphy.gif",
-                fullUrl: "https://media.giphy.com/media/GCLlQnV7dXY2KGmpRh/giphy.gif",
+                previewUrl: "https://media.giphy.com/media/yziuK6WtDFMly/100w.gif",
+                fullUrl: "https://media.giphy.com/media/yziuK6WtDFMly/giphy.gif",
                 category: "Trending",
                 keywords: ["cheers", "celebrate", "gatsby", "leonardo", "champagne", "toast", "congrats", "party"],
                 source: "Giphy", width: 200, height: 150
@@ -137,13 +139,13 @@ public class GifService: ObservableObject {
             GifItem(
                 id: "deal_with_it_dog",
                 title: "Deal With It Shades",
-                previewUrl: "https://media.giphy.com/media/xTiTnnzSvW1g05nUCQ/giphy.gif",
-                fullUrl: "https://media.giphy.com/media/xTiTnnzSvW1g05nUCQ/giphy.gif",
+                previewUrl: "https://media.giphy.com/media/ZIHPcum8vBonMjJSoM/100w.gif",
+                fullUrl: "https://media.giphy.com/media/ZIHPcum8vBonMjJSoM/giphy.gif",
                 category: "Trending",
                 keywords: ["deal with it", "sunglasses", "shades", "cool", "boss", "swag", "legend"],
                 source: "Giphy", width: 200, height: 150
             ),
-            
+
             // MARK: - 2. Reactions & Mind Blown
             GifItem(
                 id: "mind_blown",
@@ -165,11 +167,11 @@ public class GifService: ObservableObject {
             ),
             GifItem(
                 id: "dramatic_cupcake_dog",
-                title: "Staring Cupcake Dog",
-                previewUrl: "https://media.giphy.com/media/kKdgdeUG24Prq/giphy.gif",
-                fullUrl: "https://media.giphy.com/media/kKdgdeUG24Prq/giphy.gif",
+                title: "Naughty Staring Dog",
+                previewUrl: "https://media.giphy.com/media/vNTIkYpoAUb22FhsVr/100w.gif",
+                fullUrl: "https://media.giphy.com/media/vNTIkYpoAUb22FhsVr/giphy.gif",
                 category: "Reactions",
-                keywords: ["dramatic", "stare", "dog", "shocked", "vietnam", "flashback", "eyes"],
+                keywords: ["dramatic", "stare", "dog", "shocked", "eyes", "reaction"],
                 source: "Giphy", width: 200, height: 150
             ),
             GifItem(
@@ -183,14 +185,14 @@ public class GifService: ObservableObject {
             ),
             GifItem(
                 id: "blinking_white_guy",
-                title: "Blinking Guy Confused",
-                previewUrl: "https://media.giphy.com/media/3ELtfDd4e15UA/giphy.gif",
-                fullUrl: "https://media.giphy.com/media/3ELtfDd4e15UA/giphy.gif",
+                title: "Excuse Me What Reaction",
+                previewUrl: "https://media.giphy.com/media/RILsqUte1MME7TzQJ9/100w.gif",
+                fullUrl: "https://media.giphy.com/media/RILsqUte1MME7TzQJ9/giphy.gif",
                 category: "Reactions",
                 keywords: ["blinking", "what", "excuse me", "confused", "huh", "reaction", "guy"],
                 source: "Giphy", width: 200, height: 150
             ),
-            
+
             // MARK: - 3. Happy & Joy
             GifItem(
                 id: "happy_minion",
@@ -221,14 +223,14 @@ public class GifService: ObservableObject {
             ),
             GifItem(
                 id: "happy_dog_jump",
-                title: "Excited Jumping Dog",
-                previewUrl: "https://media.giphy.com/media/5GoVLqeAOo6PK/giphy.gif",
-                fullUrl: "https://media.giphy.com/media/5GoVLqeAOo6PK/giphy.gif",
+                title: "Happy So Excited Dog",
+                previewUrl: "https://media.giphy.com/media/68EiDnj1VwLv1ZdALw/100w.gif",
+                fullUrl: "https://media.giphy.com/media/68EiDnj1VwLv1ZdALw/giphy.gif",
                 category: "Happy",
                 keywords: ["dog", "happy", "jumping", "excited", "smile", "puppy", "joy"],
                 source: "Giphy", width: 200, height: 150
             ),
-            
+
             // MARK: - 4. Dance & Party
             GifItem(
                 id: "snoop_dance",
@@ -251,8 +253,8 @@ public class GifService: ObservableObject {
             GifItem(
                 id: "party_parrot",
                 title: "Cult of Party Parrot",
-                previewUrl: "https://media.giphy.com/media/l3q2zbsZa98MnAaFV/giphy.gif",
-                fullUrl: "https://media.giphy.com/media/l3q2zbsZa98MnAaFV/giphy.gif",
+                previewUrl: "https://media.giphy.com/media/l3q2zVr6cu95nF6O4/100w.gif",
+                fullUrl: "https://media.giphy.com/media/l3q2zVr6cu95nF6O4/giphy.gif",
                 category: "Dance",
                 keywords: ["party", "parrot", "dance", "rave", "fast", "disco", "club", "music"],
                 source: "Giphy", width: 200, height: 200
@@ -275,24 +277,15 @@ public class GifService: ObservableObject {
                 keywords: ["spiderman", "dance", "marvel", "groove", "funny", "hero", "music"],
                 source: "Giphy", width: 200, height: 150
             ),
-            
+
             // MARK: - 5. Applause & Clapping
             GifItem(
-                id: "citizen_kane_clap",
-                title: "Citizen Kane Clapping",
-                previewUrl: "https://media.giphy.com/media/unQ3IJU2RG7DO/giphy.gif",
-                fullUrl: "https://media.giphy.com/media/unQ3IJU2RG7DO/giphy.gif",
+                id: "standing_ovation_clap",
+                title: "Standing Ovation Clap",
+                previewUrl: "https://media.giphy.com/media/qIXVd1RoKGqlO/100w.gif",
+                fullUrl: "https://media.giphy.com/media/qIXVd1RoKGqlO/giphy.gif",
                 category: "Applause",
-                keywords: ["applause", "clap", "clapping", "bravo", "great", "job", "congrats", "well done"],
-                source: "Giphy", width: 200, height: 150
-            ),
-            GifItem(
-                id: "dicaprio_clap",
-                title: "Wolf of Wall Street Standing Clap",
-                previewUrl: "https://media.giphy.com/media/nbvFVPiEiJH6h44qB5/giphy.gif",
-                fullUrl: "https://media.giphy.com/media/nbvFVPiEiJH6h44qB5/giphy.gif",
-                category: "Applause",
-                keywords: ["applause", "clap", "leonardo", "wolf", "proud", "bravo", "yes", "standing"],
+                keywords: ["applause", "clap", "clapping", "bravo", "great", "job", "congrats", "well done", "standing"],
                 source: "Giphy", width: 200, height: 150
             ),
             GifItem(
@@ -304,7 +297,7 @@ public class GifService: ObservableObject {
                 keywords: ["applause", "clap", "crowd", "cheering", "yay", "bravo", "friends"],
                 source: "Giphy", width: 200, height: 150
             ),
-            
+
             // MARK: - 6. Love & Hearts
             GifItem(
                 id: "love_hearts_cat",
@@ -317,9 +310,9 @@ public class GifService: ObservableObject {
             ),
             GifItem(
                 id: "love_blow_kiss",
-                title: "Heart Love Kiss Explosion",
-                previewUrl: "https://media.giphy.com/media/26FLdm964upN2ZYTVb/giphy.gif",
-                fullUrl: "https://media.giphy.com/media/26FLdm964upN2ZYTVb/giphy.gif",
+                title: "Romantic Heart Love",
+                previewUrl: "https://media.giphy.com/media/RgqPKxxLwfsty/100w.gif",
+                fullUrl: "https://media.giphy.com/media/RgqPKxxLwfsty/giphy.gif",
                 category: "Love",
                 keywords: ["love", "heart", "hearts", "kiss", "valentine", "sweet", "crush", "hug"],
                 source: "Giphy", width: 200, height: 150
@@ -333,7 +326,7 @@ public class GifService: ObservableObject {
                 keywords: ["hug", "love", "cuddle", "warm", "sweet", "cute", "affection", "couple"],
                 source: "Giphy", width: 200, height: 150
             ),
-            
+
             // MARK: - 7. OMG & Shock
             GifItem(
                 id: "shocked_cat",
@@ -354,15 +347,15 @@ public class GifService: ObservableObject {
                 source: "Giphy", width: 200, height: 150
             ),
             GifItem(
-                id: "jaw_drop_steve",
+                id: "jaw_drop_genie",
                 title: "Jaw Drop Shock",
-                previewUrl: "https://media.giphy.com/media/PUBxelw8HF4o8/giphy.gif",
-                fullUrl: "https://media.giphy.com/media/PUBxelw8HF4o8/giphy.gif",
+                previewUrl: "https://media.giphy.com/media/nC1toglzIfNFC/100w.gif",
+                fullUrl: "https://media.giphy.com/media/nC1toglzIfNFC/giphy.gif",
                 category: "OMG",
                 keywords: ["jaw drop", "shock", "omg", "gasp", "disbelief", "no way", "unreal"],
                 source: "Giphy", width: 200, height: 150
             ),
-            
+
             // MARK: - 8. Facepalm & Disappointment
             GifItem(
                 id: "picard_facepalm",
@@ -382,31 +375,31 @@ public class GifService: ObservableObject {
                 keywords: ["eye roll", "annoyed", "smh", "iron man", "tony stark", "tired", "really"],
                 source: "Giphy", width: 200, height: 150
             ),
-            
+
             // MARK: - 9. Thinking & Confused
             GifItem(
                 id: "thinking_math",
-                title: "Calculating Math Confusion",
-                previewUrl: "https://media.giphy.com/media/4JVTF9fRvgFFA0NOde/giphy.gif",
-                fullUrl: "https://media.giphy.com/media/4JVTF9fRvgFFA0NOde/giphy.gif",
+                title: "Confused Thinking Math",
+                previewUrl: "https://media.giphy.com/media/WRQBXSCnEFJIuxktnw/100w.gif",
+                fullUrl: "https://media.giphy.com/media/WRQBXSCnEFJIuxktnw/giphy.gif",
                 category: "Thinking",
                 keywords: ["thinking", "math", "confused", "calculating", "wondering", "puzzle", "brain", "hmm"],
                 source: "Giphy", width: 200, height: 150
             ),
             GifItem(
                 id: "confused_travolta",
-                title: "Pulp Fiction Confused Travolta",
-                previewUrl: "https://media.giphy.com/media/g01ZnwEHvBzK8/giphy.gif",
-                fullUrl: "https://media.giphy.com/media/g01ZnwEHvBzK8/giphy.gif",
+                title: "Confused Looking Around",
+                previewUrl: "https://media.giphy.com/media/g01ZnwAUvutuK8GIQn/100w.gif",
+                fullUrl: "https://media.giphy.com/media/g01ZnwAUvutuK8GIQn/giphy.gif",
                 category: "Thinking",
                 keywords: ["travolta", "confused", "where", "looking around", "lost", "what", "pulp fiction"],
                 source: "Giphy", width: 200, height: 150
             ),
-            
+
             // MARK: - 10. Yes & Approved
             GifItem(
                 id: "nod_yes_jack",
-                title: "Jack Nicholson Creepy Nod",
+                title: "Jack Nicholson Nod",
                 previewUrl: "https://media.giphy.com/media/10Jpr9KSaXLchW/giphy.gif",
                 fullUrl: "https://media.giphy.com/media/10Jpr9KSaXLchW/giphy.gif",
                 category: "Yes",
@@ -423,15 +416,15 @@ public class GifService: ObservableObject {
                 source: "Giphy", width: 200, height: 150
             ),
             GifItem(
-                id: "thumbsup_chuck",
-                title: "Chuck Norris Thumbs Up",
-                previewUrl: "https://media.giphy.com/media/mgqefOvJJVTNW/giphy.gif",
-                fullUrl: "https://media.giphy.com/media/mgqefOvJJVTNW/giphy.gif",
+                id: "thumbsup_mood",
+                title: "Thumbs Up Approved",
+                previewUrl: "https://media.giphy.com/media/BYoRqTmcgzHcL9TCy1/100w.gif",
+                fullUrl: "https://media.giphy.com/media/BYoRqTmcgzHcL9TCy1/giphy.gif",
                 category: "Yes",
-                keywords: ["thumbs up", "chuck norris", "good", "approved", "awesome", "yes", "like"],
+                keywords: ["thumbs up", "thumbsup", "good", "approved", "awesome", "yes", "like", "thank you"],
                 source: "Giphy", width: 200, height: 150
             ),
-            
+
             // MARK: - 11. No & Refusal
             GifItem(
                 id: "steve_carell_no",
@@ -443,12 +436,12 @@ public class GifService: ObservableObject {
                 source: "Giphy", width: 200, height: 150
             ),
             GifItem(
-                id: "finger_wag_mutombo",
-                title: "Finger Wag No No No",
-                previewUrl: "https://media.giphy.com/media/3o85xERD1TT5JKCIXS/giphy.gif",
-                fullUrl: "https://media.giphy.com/media/3o85xERD1TT5JKCIXS/giphy.gif",
+                id: "finger_wag_no",
+                title: "Point No Finger Wag",
+                previewUrl: "https://media.giphy.com/media/T6LVZwuNIvKcrH0A8D/100w.gif",
+                fullUrl: "https://media.giphy.com/media/T6LVZwuNIvKcrH0A8D/giphy.gif",
                 category: "No",
-                keywords: ["finger wag", "no", "not in my house", "denied", "block", "refuse", "stop"],
+                keywords: ["finger wag", "no", "denied", "block", "refuse", "stop", "nope"],
                 source: "Giphy", width: 200, height: 150
             ),
             GifItem(
@@ -460,7 +453,7 @@ public class GifService: ObservableObject {
                 keywords: ["dwight", "the office", "no", "shake head", "disagree", "refuse", "nope"],
                 source: "Giphy", width: 200, height: 150
             ),
-            
+
             // MARK: - 12. Laugh & LOL
             GifItem(
                 id: "laughing_ryan_gosling",
@@ -474,13 +467,13 @@ public class GifService: ObservableObject {
             GifItem(
                 id: "elmo_fire_laugh",
                 title: "Elmo Rise In Flames",
-                previewUrl: "https://media.giphy.com/media/yr7n0u3qzO9nG/giphy.gif",
-                fullUrl: "https://media.giphy.com/media/yr7n0u3qzO9nG/giphy.gif",
+                previewUrl: "https://media.giphy.com/media/11qCjC856PSmnm/100w.gif",
+                fullUrl: "https://media.giphy.com/media/11qCjC856PSmnm/giphy.gif",
                 category: "Laugh",
                 keywords: ["elmo", "fire", "chaos", "laugh", "evil", "flames", "hilarious", "meme"],
                 source: "Giphy", width: 200, height: 150
             ),
-            
+
             // MARK: - 13. Cats & Dogs
             GifItem(
                 id: "cat_typing",
@@ -494,22 +487,22 @@ public class GifService: ObservableObject {
             GifItem(
                 id: "vibing_cat_headbang",
                 title: "Vibing Cat Head Bobbing",
-                previewUrl: "https://media.giphy.com/media/GeimqsH0TLJx5iDoC2/giphy.gif",
-                fullUrl: "https://media.giphy.com/media/GeimqsH0TLJx5iDoC2/giphy.gif",
+                previewUrl: "https://media.giphy.com/media/m8mlrU2BM8KoyZIilu/100w.gif",
+                fullUrl: "https://media.giphy.com/media/m8mlrU2BM8KoyZIilu/giphy.gif",
                 category: "Cat",
                 keywords: ["cat", "vibing", "head bob", "music", "beat", "groove", "rhythm", "meme"],
                 source: "Giphy", width: 200, height: 150
             ),
             GifItem(
                 id: "doge_shibe",
-                title: "Doge Much Wonder",
-                previewUrl: "https://media.giphy.com/media/5GoVLqeAOo6PK/giphy.gif",
-                fullUrl: "https://media.giphy.com/media/5GoVLqeAOo6PK/giphy.gif",
+                title: "Excited Dog Happy",
+                previewUrl: "https://media.giphy.com/media/68EiDnj1VwLv1ZdALw/100w.gif",
+                fullUrl: "https://media.giphy.com/media/68EiDnj1VwLv1ZdALw/giphy.gif",
                 category: "Dog",
                 keywords: ["dog", "doge", "excited", "happy", "cute", "shiba", "puppy", "fluffy"],
                 source: "Giphy", width: 200, height: 150
             ),
-            
+
             // MARK: - 14. Coffee & Morning
             GifItem(
                 id: "coffee_morning",
@@ -522,14 +515,14 @@ public class GifService: ObservableObject {
             ),
             GifItem(
                 id: "coffee_chug_cat",
-                title: "Cat Needs Coffee",
-                previewUrl: "https://media.giphy.com/media/oZEBLugoTq0SGlNUvl/giphy.gif",
-                fullUrl: "https://media.giphy.com/media/oZEBLugoTq0SGlNUvl/giphy.gif",
+                title: "Good Morning Cat Coffee",
+                previewUrl: "https://media.giphy.com/media/GAtTF1kUyoMFx2QL7n/100w.gif",
+                fullUrl: "https://media.giphy.com/media/GAtTF1kUyoMFx2QL7n/giphy.gif",
                 category: "Coffee",
                 keywords: ["coffee", "caffeine", "morning", "energy", "cat", "monday", "tired"],
                 source: "Giphy", width: 200, height: 150
             ),
-            
+
             // MARK: - 15. Sad & Crying
             GifItem(
                 id: "kermit_sad_window",
@@ -540,7 +533,7 @@ public class GifService: ObservableObject {
                 keywords: ["sad", "crying", "kermit", "rain", "window", "heartbroken", "lonely", "tears"],
                 source: "Giphy", width: 200, height: 150
             ),
-            
+
             // MARK: - 16. Sleepy & Tired
             GifItem(
                 id: "sleepy_cat_bed",
@@ -553,37 +546,100 @@ public class GifService: ObservableObject {
             )
         ]
     }
-    
+
+    // MARK: - Custom GIF Shortcode Management
+    public func getCustomShortcodes(for gifId: String) -> [String] {
+        let map = UserDefaults.standard.dictionary(forKey: customGifMapKey) as? [String: String] ?? [:]
+        return map.filter { $0.value == gifId }.map { $0.key }.sorted()
+    }
+
+    public func addCustomGifShortcut(gif: GifItem, code: String) {
+        let cleanCode = code.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !cleanCode.isEmpty else { return }
+
+        var map = UserDefaults.standard.dictionary(forKey: customGifMapKey) as? [String: String] ?? [:]
+        map[cleanCode] = gif.id
+        UserDefaults.standard.set(map, forKey: customGifMapKey)
+
+        var catalog = UserDefaults.standard.dictionary(forKey: customGifCatalogKey) as? [String: Data] ?? [:]
+        if let encoded = try? JSONEncoder().encode(gif) {
+            catalog[gif.id] = encoded
+            UserDefaults.standard.set(catalog, forKey: customGifCatalogKey)
+        }
+
+        if UserDefaults.standard.bool(forKey: "soundEffects") {
+            NSSound(named: "Pop")?.play()
+        }
+    }
+
+    public func removeCustomGifShortcut(gifId: String, code: String) {
+        let cleanCode = code.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        var map = UserDefaults.standard.dictionary(forKey: customGifMapKey) as? [String: String] ?? [:]
+        if map[cleanCode] == gifId {
+            map.removeValue(forKey: cleanCode)
+            UserDefaults.standard.set(map, forKey: customGifMapKey)
+        }
+    }
+
+    public func getCustomShortcutMatches(for query: String) -> [GifItem] {
+        let cleanQuery = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !cleanQuery.isEmpty else { return [] }
+
+        let map = UserDefaults.standard.dictionary(forKey: customGifMapKey) as? [String: String] ?? [:]
+        let catalog = UserDefaults.standard.dictionary(forKey: customGifCatalogKey) as? [String: Data] ?? [:]
+
+        let matchedIds = map
+            .filter { $0.key.contains(cleanQuery) }
+            .sorted { a, b in
+                let aPref = a.key.hasPrefix(cleanQuery)
+                let bPref = b.key.hasPrefix(cleanQuery)
+                if aPref != bPref { return aPref }
+                return a.key < b.key
+            }
+            .map { $0.value }
+
+        var results: [GifItem] = []
+        for gifId in matchedIds {
+            if results.contains(where: { $0.id == gifId }) { continue }
+            if let data = catalog[gifId], let item = try? JSONDecoder().decode(GifItem.self, from: data) {
+                results.append(item)
+            } else if let curated = curatedCatalog.first(where: { $0.id == gifId }) {
+                results.append(curated)
+            }
+        }
+        return results
+    }
+
     // MARK: - Fast Instant Suggestions for Floating Autocomplete HUD
     public func getQuickSuggestions(for query: String, limit: Int = 3) -> [GifItem] {
         let cleanQuery = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        
+
         if cleanQuery.isEmpty {
             return Array(curatedCatalog.prefix(limit))
         }
-        
+
         let matches = curatedCatalog.filter { item in
             if item.title.lowercased().contains(cleanQuery) { return true }
             if item.category.lowercased().contains(cleanQuery) { return true }
             return item.keywords.contains { $0.lowercased().contains(cleanQuery) || cleanQuery.contains($0.lowercased()) }
         }
-        
+
         if !matches.isEmpty {
             return Array(matches.prefix(limit))
         }
-        
+
         let prefixMatches = curatedCatalog.filter { item in
             item.keywords.contains { $0.lowercased().hasPrefix(cleanQuery) }
         }
-        
+
         if !prefixMatches.isEmpty {
             return Array(prefixMatches.prefix(limit))
         }
-        
+
         return []
     }
-    
-    // MARK: - Search & Trending Engine with Tenor + Giphy Failover
+
+    // MARK: - Search & Trending Engine (Giphy GIFs & Stickers with Offline Fallback)
     public func searchGifs(
         query: String,
         category: String? = nil,
@@ -591,23 +647,26 @@ public class GifService: ObservableObject {
         completion: @escaping ([GifItem]) -> Void
     ) {
         let cleanQuery = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        
+
         if cleanQuery.isEmpty {
             if let cat = category, cat != "Trending" {
-                let catMatches = curatedCatalog.filter { $0.category.lowercased() == cat.lowercased() }
-                if !catMatches.isEmpty {
-                    completion(catMatches)
-                    return
+                searchWithFallback(term: cat, provider: provider) { [weak self] results in
+                    if !results.isEmpty {
+                        completion(results)
+                    } else {
+                        let catMatches = self?.curatedCatalog.filter { $0.category.lowercased() == cat.lowercased() } ?? []
+                        completion(catMatches.isEmpty ? (self?.curatedCatalog ?? []) : catMatches)
+                    }
                 }
-                searchWithFallback(term: cat, provider: provider, completion: completion)
                 return
             } else {
                 fetchTrendingWithFallback(provider: provider, completion: completion)
                 return
             }
         }
-        
-        searchWithFallback(term: cleanQuery, provider: provider) { results in
+
+        searchWithFallback(term: cleanQuery, provider: provider) { [weak self] results in
+            guard let self = self else { return }
             if !results.isEmpty {
                 completion(results)
             } else {
@@ -620,198 +679,113 @@ public class GifService: ObservableObject {
             }
         }
     }
-    
+
     private func searchWithFallback(
         term: String,
         provider: GifProvider,
         completion: @escaping ([GifItem]) -> Void
     ) {
         switch provider {
-        case .tenor:
-            searchTenor(term: term) { results in
-                completion(results)
-            }
-        case .giphy:
-            searchGiphy(term: term) { results in
-                completion(results)
-            }
+        case .gifs:
+            searchGiphy(endpoint: "gifs", term: term, sourceLabel: "Giphy", completion: completion)
+        case .stickers:
+            searchGiphy(endpoint: "stickers", term: term, sourceLabel: "Sticker", completion: completion)
         case .all:
-            // Try Tenor first, fallback to Giphy
-            searchTenor(term: term) { [weak self] tenorResults in
-                if !tenorResults.isEmpty {
-                    completion(tenorResults)
+            // Query Giphy GIFs as primary fast path; fallback to Stickers if empty
+            searchGiphy(endpoint: "gifs", term: term, sourceLabel: "Giphy") { [weak self] gifResults in
+                if !gifResults.isEmpty {
+                    completion(gifResults)
                 } else {
-                    self?.searchGiphy(term: term) { giphyResults in
-                        completion(giphyResults)
-                    }
+                    self?.searchGiphy(endpoint: "stickers", term: term, sourceLabel: "Sticker", completion: completion)
                 }
             }
         }
     }
-    
+
     private func fetchTrendingWithFallback(
         provider: GifProvider,
         completion: @escaping ([GifItem]) -> Void
     ) {
         switch provider {
-        case .tenor:
-            fetchTrendingTenor(completion: completion)
-        case .giphy:
-            fetchTrendingGiphy(completion: completion)
+        case .gifs:
+            fetchTrendingGiphy(endpoint: "gifs", sourceLabel: "Giphy") { [weak self] results in
+                completion(results.isEmpty ? (self?.curatedCatalog ?? []) : results)
+            }
+        case .stickers:
+            fetchTrendingGiphy(endpoint: "stickers", sourceLabel: "Sticker") { [weak self] results in
+                completion(results.isEmpty ? (self?.curatedCatalog ?? []) : results)
+            }
         case .all:
-            fetchTrendingTenor { [weak self] tenorResults in
-                if !tenorResults.isEmpty {
-                    completion(tenorResults)
+            fetchTrendingGiphy(endpoint: "gifs", sourceLabel: "Giphy") { [weak self] gifResults in
+                if !gifResults.isEmpty {
+                    completion(gifResults)
                 } else {
-                    self?.fetchTrendingGiphy { giphyResults in
-                        completion(giphyResults.isEmpty ? (self?.curatedCatalog ?? []) : giphyResults)
+                    self?.fetchTrendingGiphy(endpoint: "stickers", sourceLabel: "Sticker") { stickerResults in
+                        completion(stickerResults.isEmpty ? (self?.curatedCatalog ?? []) : stickerResults)
                     }
                 }
             }
         }
     }
-    
-    // MARK: - 1. Google Tenor API Search & Trending
-    private func searchTenor(term: String, completion: @escaping ([GifItem]) -> Void) {
+
+    // MARK: - Giphy API Search & Trending
+    private func searchGiphy(
+        endpoint: String,
+        term: String,
+        sourceLabel: String,
+        completion: @escaping ([GifItem]) -> Void
+    ) {
         guard let encoded = term.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) else {
             completion([])
             return
         }
-        
-        let urlString = "https://tenor.googleapis.com/v2/search?q=\(encoded)&key=\(tenorApiKey)&client_key=\(tenorClientKey)&limit=30&media_filter=gif,tinygif"
+
+        let urlString = "https://api.giphy.com/v1/\(endpoint)/search?api_key=\(giphyApiKey)&q=\(encoded)&limit=30&rating=g"
         guard let url = URL(string: urlString) else {
             completion([])
             return
         }
-        
-        URLSession.shared.dataTask(with: url) { data, response, error in
-            guard let data = data, error == nil else {
+
+        URLSession.shared.dataTask(with: url) { [weak self] data, response, error in
+            guard let self = self, let data = data, error == nil else {
                 DispatchQueue.main.async { completion([]) }
                 return
             }
-            
-            let items = self.parseTenorResponse(data: data, defaultCategory: term.capitalized)
+
+            let items = self.parseGiphyResponse(data: data, defaultCategory: term.capitalized, sourceLabel: sourceLabel)
             DispatchQueue.main.async { completion(items) }
         }.resume()
     }
-    
-    private func fetchTrendingTenor(completion: @escaping ([GifItem]) -> Void) {
-        let urlString = "https://tenor.googleapis.com/v2/featured?key=\(tenorApiKey)&client_key=\(tenorClientKey)&limit=30&media_filter=gif,tinygif"
+
+    private func fetchTrendingGiphy(
+        endpoint: String,
+        sourceLabel: String,
+        completion: @escaping ([GifItem]) -> Void
+    ) {
+        let urlString = "https://api.giphy.com/v1/\(endpoint)/trending?api_key=\(giphyApiKey)&limit=30&rating=g"
         guard let url = URL(string: urlString) else {
             completion([])
             return
         }
-        
-        URLSession.shared.dataTask(with: url) { data, response, error in
-            guard let data = data, error == nil else {
+
+        URLSession.shared.dataTask(with: url) { [weak self] data, response, error in
+            guard let self = self, let data = data, error == nil else {
                 DispatchQueue.main.async { completion([]) }
                 return
             }
-            
-            let items = self.parseTenorResponse(data: data, defaultCategory: "Trending")
+
+            let items = self.parseGiphyResponse(data: data, defaultCategory: "Trending", sourceLabel: sourceLabel)
             DispatchQueue.main.async { completion(items) }
         }.resume()
     }
-    
-    private func parseTenorResponse(data: Data, defaultCategory: String) -> [GifItem] {
-        var items: [GifItem] = []
-        guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let results = json["results"] as? [[String: Any]] else {
-            return []
-        }
-        
-        for res in results {
-            let id = res["id"] as? String ?? UUID().uuidString
-            let title = res["content_description"] as? String ?? (res["title"] as? String ?? defaultCategory)
-            var previewUrl = ""
-            var fullUrl = ""
-            var width: CGFloat = 200
-            var height: CGFloat = 150
-            
-            if let mediaFormats = res["media_formats"] as? [String: Any] {
-                if let tinygif = mediaFormats["tinygif"] as? [String: Any],
-                   let url = tinygif["url"] as? String {
-                    previewUrl = url
-                    if let dims = tinygif["dims"] as? [CGFloat], dims.count >= 2 {
-                        width = dims[0]
-                        height = dims[1]
-                    }
-                }
-                if let gif = mediaFormats["gif"] as? [String: Any],
-                   let url = gif["url"] as? String {
-                    fullUrl = url
-                }
-            }
-            
-            if previewUrl.isEmpty { previewUrl = fullUrl }
-            if fullUrl.isEmpty { fullUrl = previewUrl }
-            
-            if !previewUrl.isEmpty {
-                items.append(GifItem(
-                    id: "tenor_\(id)",
-                    title: title.isEmpty ? defaultCategory : title,
-                    previewUrl: previewUrl,
-                    fullUrl: fullUrl,
-                    category: defaultCategory,
-                    keywords: [defaultCategory.lowercased()],
-                    source: "Tenor",
-                    width: width,
-                    height: height
-                ))
-            }
-        }
-        return items
-    }
-    
-    // MARK: - 2. Giphy API Search & Trending
-    private func searchGiphy(term: String, completion: @escaping ([GifItem]) -> Void) {
-        guard let encoded = term.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) else {
-            completion([])
-            return
-        }
-        
-        let urlString = "https://api.giphy.com/v1/gifs/search?api_key=\(giphyApiKey)&q=\(encoded)&limit=30&rating=g"
-        guard let url = URL(string: urlString) else {
-            completion([])
-            return
-        }
-        
-        URLSession.shared.dataTask(with: url) { data, response, error in
-            guard let data = data, error == nil else {
-                DispatchQueue.main.async { completion([]) }
-                return
-            }
-            
-            let items = self.parseGiphyResponse(data: data, defaultCategory: term.capitalized)
-            DispatchQueue.main.async { completion(items) }
-        }.resume()
-    }
-    
-    private func fetchTrendingGiphy(completion: @escaping ([GifItem]) -> Void) {
-        let urlString = "https://api.giphy.com/v1/gifs/trending?api_key=\(giphyApiKey)&limit=30&rating=g"
-        guard let url = URL(string: urlString) else {
-            completion([])
-            return
-        }
-        
-        URLSession.shared.dataTask(with: url) { data, response, error in
-            guard let data = data, error == nil else {
-                DispatchQueue.main.async { completion([]) }
-                return
-            }
-            
-            let items = self.parseGiphyResponse(data: data, defaultCategory: "Trending")
-            DispatchQueue.main.async { completion(items) }
-        }.resume()
-    }
-    
-    private func parseGiphyResponse(data: Data, defaultCategory: String) -> [GifItem] {
+
+    private func parseGiphyResponse(data: Data, defaultCategory: String, sourceLabel: String) -> [GifItem] {
         var items: [GifItem] = []
         guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let results = json["data"] as? [[String: Any]] else {
             return []
         }
-        
+
         for res in results {
             let id = res["id"] as? String ?? UUID().uuidString
             let title = res["title"] as? String ?? defaultCategory
@@ -819,13 +793,21 @@ public class GifService: ObservableObject {
             var fullUrl = ""
             var width: CGFloat = 200
             var height: CGFloat = 150
-            
+
             if let images = res["images"] as? [String: Any] {
-                if let fixedWidth = images["fixed_width_small"] as? [String: Any],
+                if let fixedWidth = images["fixed_width"] as? [String: Any],
                    let url = fixedWidth["url"] as? String {
                     previewUrl = url
                     if let wStr = fixedWidth["width"] as? String, let w = Double(wStr),
                        let hStr = fixedWidth["height"] as? String, let h = Double(hStr) {
+                        width = CGFloat(w)
+                        height = CGFloat(h)
+                    }
+                } else if let fixedWidthSmall = images["fixed_width_small"] as? [String: Any],
+                          let url = fixedWidthSmall["url"] as? String {
+                    previewUrl = url
+                    if let wStr = fixedWidthSmall["width"] as? String, let w = Double(wStr),
+                       let hStr = fixedWidthSmall["height"] as? String, let h = Double(hStr) {
                         width = CGFloat(w)
                         height = CGFloat(h)
                     }
@@ -835,19 +817,19 @@ public class GifService: ObservableObject {
                     fullUrl = url
                 }
             }
-            
+
             if previewUrl.isEmpty { previewUrl = fullUrl }
             if fullUrl.isEmpty { fullUrl = previewUrl }
-            
+
             if !previewUrl.isEmpty {
                 items.append(GifItem(
-                    id: "giphy_\(id)",
+                    id: "\(sourceLabel.lowercased())_\(id)",
                     title: title.isEmpty ? defaultCategory : title,
                     previewUrl: previewUrl,
                     fullUrl: fullUrl,
                     category: defaultCategory,
                     keywords: [defaultCategory.lowercased()],
-                    source: "Giphy",
+                    source: sourceLabel,
                     width: width,
                     height: height
                 ))
@@ -855,43 +837,52 @@ public class GifService: ObservableObject {
         }
         return items
     }
-    
-    // MARK: - Download & Cache Helper
+
+    // MARK: - Download & Cache Helper (Deterministic SHA-256 disk key)
+    private func stableCacheKey(for urlString: String) -> String {
+        let digest = SHA256.hash(data: Data(urlString.utf8))
+        return digest.map { String(format: "%02x", $0) }.joined()
+    }
+
     public func fetchGifData(url: URL, completion: @escaping (Data?) -> Void) {
         let key = NSString(string: url.absoluteString)
-        
+
         // 1. Memory cache check
         if let cached = memoryCache.object(forKey: key) {
             completion(cached as Data)
             return
         }
-        
-        // 2. Disk cache check
-        let diskFilename = String(url.absoluteString.hashValue) + ".gif"
+
+        // 2. Deterministic Disk cache check
+        let diskFilename = stableCacheKey(for: url.absoluteString) + ".gif"
         let diskPath = cacheDirectory.appendingPathComponent(diskFilename)
-        
+
         if let diskData = try? Data(contentsOf: diskPath) {
             memoryCache.setObject(diskData as NSData, forKey: key)
             completion(diskData)
             return
         }
-        
+
         // 3. Network fetch
         URLSession.shared.dataTask(with: url) { [weak self] data, response, error in
-            guard let self = self, let data = data, error == nil else {
+            guard let self = self,
+                  let data = data,
+                  !data.isEmpty,
+                  error == nil,
+                  (response as? HTTPURLResponse)?.statusCode ?? 200 < 400 else {
                 DispatchQueue.main.async { completion(nil) }
                 return
             }
-            
+
             self.memoryCache.setObject(data as NSData, forKey: key)
             try? data.write(to: diskPath)
-            
+
             DispatchQueue.main.async {
                 completion(data)
             }
         }.resume()
     }
-    
+
     // MARK: - Multi-Format macOS Clipboard Insertion
     public func copyGifToClipboard(item: GifItem, completion: @escaping (Bool) -> Void) {
         let targetUrlString = item.fullUrl.isEmpty ? item.previewUrl : item.fullUrl
@@ -899,7 +890,7 @@ public class GifService: ObservableObject {
             completion(false)
             return
         }
-        
+
         fetchGifData(url: url) { data in
             guard let gifData = data else {
                 // Fallback: copy string URL
@@ -908,61 +899,58 @@ public class GifService: ObservableObject {
                 completion(true)
                 return
             }
-            
-            // 1. Write GIF data to temporary file for apps requiring file URLs
+
+            // 1. Write GIF data to a stable temp file for apps requiring file URLs (Slack, Telegram, Finder)
             let tempDir = URL(fileURLWithPath: NSTemporaryDirectory(), isDirectory: true)
-            let tempFile = tempDir.appendingPathComponent("Swiftmoji_\(UUID().uuidString).gif")
+            let safeId = item.id.replacingOccurrences(of: "/", with: "_")
+            let tempFile = tempDir.appendingPathComponent("Swiftmoji_\(safeId).gif")
             try? gifData.write(to: tempFile)
-            
-            // 2. Populate NSPasteboard with all standard macOS formats
+
+            // 2. Populate ONE unified NSPasteboardItem with all standard macOS formats
             let pasteboard = NSPasteboard.general
             pasteboard.clearContents()
-            
-            // Primary: GIF raw data (com.compuserve.gif / public.gif)
-            pasteboard.setData(gifData, forType: NSPasteboard.PasteboardType("com.compuserve.gif"))
-            pasteboard.setData(gifData, forType: NSPasteboard.PasteboardType("public.gif"))
-            pasteboard.setData(gifData, forType: NSPasteboard.PasteboardType("public.image"))
-            
-            // File URL
-            pasteboard.setString(tempFile.absoluteString, forType: .fileURL)
-            pasteboard.writeObjects([tempFile as NSURL])
-            
-            // Direct web URL & plain string
-            pasteboard.setString(targetUrlString, forType: .string)
-            pasteboard.setString(targetUrlString, forType: .URL)
-            
-            // Bitmap fallback (TIFF)
+
+            let pbItem = NSPasteboardItem()
+            pbItem.setData(gifData, forType: NSPasteboard.PasteboardType("com.compuserve.gif"))
+            pbItem.setData(gifData, forType: NSPasteboard.PasteboardType("public.gif"))
+            pbItem.setData(gifData, forType: NSPasteboard.PasteboardType("public.image"))
+            pbItem.setString(tempFile.absoluteString, forType: .fileURL)
+            pbItem.setString(targetUrlString, forType: .string)
+            pbItem.setString(targetUrlString, forType: .URL)
+
             if let image = NSImage(data: gifData), let tiff = image.tiffRepresentation {
-                pasteboard.setData(tiff, forType: .tiff)
+                pbItem.setData(tiff, forType: .tiff)
             }
-            
+
+            pasteboard.writeObjects([pbItem])
+
             // Track usage count
             let usageKey = "emojiUsageCount"
             var dict = UserDefaults.standard.dictionary(forKey: usageKey) as? [String: Int] ?? [:]
             dict[item.title] = (dict[item.title] ?? 0) + 1
             UserDefaults.standard.set(dict, forKey: usageKey)
-            
+
             // Play sound effect if enabled
             if UserDefaults.standard.bool(forKey: "soundEffects") {
                 NSSound(named: "Pop")?.play()
             }
-            
+
             completion(true)
         }
     }
-    
+
     // MARK: - Simulate Command + V Paste
     public func simulatePaste() {
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) {
             let source = CGEventSource(stateID: .hidSystemState)
             let vKey: CGKeyCode = 9 // 'V' keycode on macOS
             let flags: CGEventFlags = [.maskCommand]
-            
+
             if let keyDown = CGEvent(keyboardEventSource: source, virtualKey: vKey, keyDown: true) {
                 keyDown.flags = flags
                 keyDown.post(tap: .cgSessionEventTap)
             }
-            
+
             if let keyUp = CGEvent(keyboardEventSource: source, virtualKey: vKey, keyDown: false) {
                 keyUp.flags = flags
                 keyUp.post(tap: .cgSessionEventTap)

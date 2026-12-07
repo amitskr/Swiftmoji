@@ -53,6 +53,9 @@ struct EmojiBrowserView: View {
     @State private var copiedGifImageState: Bool = false
     @State private var copiedGifLinkState: Bool = false
     @State private var selectedGifProvider: GifProvider = .all
+    @State private var gifSearchWorkItem: DispatchWorkItem? = nil
+    @State private var gifRequestId: UUID = UUID()
+    @State private var customGifShortcodes: [String] = []
     
     // Selection states for each category
     @State private var selectedEmoji: EmojiItem?
@@ -184,19 +187,42 @@ struct EmojiBrowserView: View {
         }
         .onChange(of: searchQuery) { query in
             if activeCategory == .gifs {
-                loadGifs(query: query, category: activeGifCategory)
+                scheduleGifLoad(query: query, category: activeGifCategory)
+            }
+        }
+        .onChange(of: selectedGif) { newGif in
+            if let gif = newGif {
+                customGifShortcodes = GifService.shared.getCustomShortcodes(for: gif.id)
+            } else {
+                customGifShortcodes = []
             }
         }
     }
     
+    private func scheduleGifLoad(query: String, category: String? = nil, provider: GifProvider? = nil) {
+        gifSearchWorkItem?.cancel()
+        let workItem = DispatchWorkItem {
+            loadGifs(query: query, category: category, provider: provider)
+        }
+        gifSearchWorkItem = workItem
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25, execute: workItem)
+    }
+    
     private func loadGifs(query: String = "", category: String? = nil, provider: GifProvider? = nil) {
+        gifSearchWorkItem?.cancel()
+        let requestToken = UUID()
+        gifRequestId = requestToken
         isSearchingGifs = true
         let activeProv = provider ?? selectedGifProvider
         GifService.shared.searchGifs(query: query, category: category ?? activeGifCategory, provider: activeProv) { results in
+            guard self.gifRequestId == requestToken else { return }
             self.gifItems = results
             self.isSearchingGifs = false
             if self.selectedGif == nil || !results.contains(where: { $0.id == self.selectedGif?.id }) {
                 self.selectedGif = results.first
+            }
+            if let currentGif = self.selectedGif {
+                self.customGifShortcodes = GifService.shared.getCustomShortcodes(for: currentGif.id)
             }
         }
     }
@@ -375,7 +401,9 @@ struct EmojiBrowserView: View {
                             Button(action: {
                                 withAnimation {
                                     activeGifCategory = cat
-                                    searchQuery = ""
+                                    if !searchQuery.isEmpty {
+                                        searchQuery = ""
+                                    }
                                     loadGifs(query: "", category: cat)
                                 }
                             }) {
@@ -437,12 +465,16 @@ struct EmojiBrowserView: View {
     
     // Emoji Grid
     private var emojiGrid: some View {
-        let filtered = EmojiDatabase.shared.allEmojis.filter { item in
+        let filtered = EmojiDatabase.shared.baseEmojis.filter { item in
             // Subcategory filter
             let passSub = activeSubcategory == "All" || item.category == activeSubcategory
             
-            // Search filter
-            let passSearch = searchQuery.isEmpty || item.shortcode.lowercased().contains(searchQuery.lowercased())
+            // Search filter (check default shortcode and any custom shortcodes mapped to this emoji)
+            let customForEmoji = customShortcuts[item.emoji] ?? []
+            let lowerSearch = searchQuery.lowercased()
+            let passSearch = searchQuery.isEmpty
+                || item.shortcode.lowercased().contains(lowerSearch)
+                || customForEmoji.contains(where: { $0.lowercased().contains(lowerSearch) })
             
             return passSub && passSearch
         }
@@ -1084,7 +1116,7 @@ struct EmojiBrowserView: View {
             .padding(.bottom, 12)
             
             // Custom Shortcodes tag editor for this GIF
-            tagEditorSection(key: item.title, defaultShortcode: item.title.lowercased().replacingOccurrences(of: " ", with: "_"))
+            gifTagEditorSection(gif: item, defaultShortcode: item.title.lowercased().replacingOccurrences(of: " ", with: "_"))
             
             Spacer()
             
@@ -1159,6 +1191,120 @@ struct EmojiBrowserView: View {
     
     // MARK: - Core Shared Helpers for Right Panel
     
+    // GIF Tag Editor View (persists full GifItem mapping so HUD pastes the actual GIF)
+    @ViewBuilder
+    private func gifTagEditorSection(gif: GifItem, defaultShortcode: String) -> some View {
+        let list = customGifShortcodes
+
+        VStack(alignment: .leading, spacing: 8) {
+            Text("CUSTOM SHORTCODES")
+                .font(.system(size: 10, weight: .bold))
+                .foregroundColor(.white.opacity(0.4))
+                .padding(.horizontal, 16)
+
+            if list.isEmpty {
+                Text("No custom shortcodes. Bind a keyword (e.g. \(defaultShortcode)) to quickly paste this GIF system-wide.")
+                    .font(.system(size: 10.5))
+                    .foregroundColor(.white.opacity(0.55))
+                    .lineSpacing(2)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 4)
+            } else {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 6) {
+                        ForEach(list, id: \.self) { code in
+                            HStack(spacing: 4) {
+                                Text(":\(code):")
+                                    .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                                    .foregroundColor(.white)
+
+                                Button(action: {
+                                    GifService.shared.removeCustomGifShortcut(gifId: gif.id, code: code)
+                                    customGifShortcodes = GifService.shared.getCustomShortcodes(for: gif.id)
+                                }) {
+                                    Image(systemName: "xmark.circle.fill")
+                                        .font(.system(size: 11))
+                                        .foregroundColor(.white.opacity(0.5))
+                                }
+                                .buttonStyle(PlainButtonStyle())
+                            }
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                            .background(Capsule().fill(Color.pink.opacity(0.22)))
+                            .overlay(Capsule().stroke(Color.pink.opacity(0.45), lineWidth: 1))
+                        }
+                    }
+                    .padding(.horizontal, 16)
+                }
+            }
+
+            if isAddingShortcut {
+                HStack(spacing: 6) {
+                    TextField("e.g. \(defaultShortcode)", text: $newShortcutText, onCommit: {
+                        addGifShortcut(gif: gif)
+                    })
+                    .font(.system(size: 11, design: .monospaced))
+                    .textFieldStyle(PlainTextFieldStyle())
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 5)
+                    .background(RoundedRectangle(cornerRadius: 6).fill(Color.white.opacity(0.08)))
+                    .foregroundColor(.white)
+                    .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.white.opacity(0.15), lineWidth: 1))
+
+                    Button(action: {
+                        addGifShortcut(gif: gif)
+                    }) {
+                        Text("Add")
+                            .font(.system(size: 11, weight: .bold))
+                            .foregroundColor(.white)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 5)
+                            .background(RoundedRectangle(cornerRadius: 6).fill(Color.pink))
+                    }
+                    .buttonStyle(PlainButtonStyle())
+
+                    Button(action: {
+                        isAddingShortcut = false
+                        newShortcutText = ""
+                    }) {
+                        Image(systemName: "xmark")
+                            .foregroundColor(.white.opacity(0.6))
+                            .font(.system(size: 11))
+                            .padding(5)
+                    }
+                    .buttonStyle(PlainButtonStyle())
+                }
+                .padding(.horizontal, 16)
+            } else {
+                Button(action: {
+                    isAddingShortcut = true
+                    newShortcutText = ""
+                }) {
+                    HStack(spacing: 5) {
+                        Image(systemName: "plus")
+                            .font(.system(size: 10, weight: .bold))
+                        Text("Add custom shortcode...")
+                            .font(.system(size: 11.5, weight: .medium))
+                    }
+                    .foregroundColor(.pink)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 2)
+                }
+                .buttonStyle(PlainButtonStyle())
+            }
+        }
+    }
+
+    private func addGifShortcut(gif: GifItem) {
+        let clean = newShortcutText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if !clean.isEmpty {
+            GifService.shared.addCustomGifShortcut(gif: gif, code: clean)
+            newShortcutText = ""
+            isAddingShortcut = false
+            customGifShortcodes = GifService.shared.getCustomShortcodes(for: gif.id)
+        }
+    }
+
     // Unified Tag Editor View
     @ViewBuilder
     private func tagEditorSection(key: String, defaultShortcode: String) -> some View {

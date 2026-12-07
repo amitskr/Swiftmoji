@@ -5,14 +5,14 @@
 </p>
 
 <p align="center">
-  <strong>The Native macOS Emoji & Snippet Powerhouse for Apple Silicon</strong>
+  <strong>The Native macOS Emoji, GIF & Snippet Powerhouse for Apple Silicon</strong>
 </p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/Platform-macOS%2011.0%2B-blue?logo=apple" alt="macOS 11.0+" />
   <img src="https://img.shields.io/badge/Architecture-Apple%20Silicon%20(M1--M5)-purple" alt="Apple Silicon Native" />
   <img src="https://img.shields.io/badge/Language-Swift%20%2F%20SwiftUI-orange?logo=swift" alt="Swift & SwiftUI" />
-  <img src="https://img.shields.io/badge/Privacy-100%25%20Offline-success" alt="100% Offline" />
+  <img src="https://img.shields.io/badge/Privacy-Local%20Keystrokes-success" alt="Local Keystroke Engine" />
   <img src="https://img.shields.io/badge/Trigger-Double%20Backslash%20(\\)-indigo" alt="Default Trigger: \\" />
 </p>
 
@@ -20,14 +20,15 @@
 
 ## 🌟 What is Swiftmoji?
 
-**Swiftmoji** is a premium, ultra-lightweight, and native macOS utility designed specifically for Apple Silicon. It runs quietly in your menu bar as a background agent, monitoring keystrokes via low-level WindowServer Event Taps to let you type shortcodes (e.g. `\\thumbsup` or `\\coffee`) in **any active application** and auto-complete them instantly next to your text caret!
+**Swiftmoji** is a premium, ultra-lightweight, and native macOS utility designed specifically for Apple Silicon. It runs quietly in your menu bar as a background agent, monitoring keystrokes via low-level WindowServer Event Taps to let you type shortcodes (e.g. `\\thumbsup`, `\\coffee`, or `\\haha`) in **any active application** and auto-complete emojis, animated GIFs, or custom snippets instantly next to your text caret!
 
 ### ⚡ Key Highlights
 * **Universal Keyboard Trigger (`\\`):** Activated by typing a double backslash (`\\`) followed by your keyword—works effortlessly on every laptop keyboard layout in the world without conflicting with comments or paths.
-* **Non-Activating Caret HUD:** A borderless glassmorphic `NSPanel` floating at `.statusBar` level that aligns dynamically with your text cursor *without stealing keyboard focus*.
+* **Non-Activating Caret HUD with Inline GIFs:** A borderless glassmorphic `NSPanel` floating at `.statusBar` level that aligns dynamically with your text cursor *without stealing keyboard focus*, surfacing matching emojis alongside live animated GIF suggestions.
+* **Gboard-Style GIF & Sticker Search:** Powered by live Giphy GIFs & Stickers with Gboard-style reaction chips (`Trending`, `Reactions`, `Happy`, `Love`, `Dance`, `Applause`, `OMG`, etc.), a curated offline fallback catalog, and multi-format clipboard pasting (`com.compuserve.gif`, file URL, TIFF, and link).
 * **Interactive 3-Column Split Browser:** Search and browse across **Emojis**, **GIFs**, **ASCII Emoticons** (`¯\_(ツ)_/¯`), **Typography Glyphs** (`⌘`, `⌥`, ``), and personalized **Snippets**.
 * **Global Shortcut Override:** Replaces the default macOS emoji picker (`Ctrl+Cmd+Space`) to summon Swiftmoji's 3-column browser.
-* **100% Offline & Private:** Zero network requests, zero telemetry, and zero tracking. Your keystrokes never leave your Mac.
+* **Private by Design:** Core emoji, snippet, and keystroke processing runs 100% locally on your Mac with zero telemetry or keystroke logging. Network requests are only used to fetch GIF previews when searching or browsing GIFs.
 
 ---
 
@@ -52,28 +53,37 @@ cd website && python3 -m http.server 8080
 
 ## 📸 App Preview
 
-### 1. Modern Glassmorphic Autocomplete HUD
-When you type `\\` followed by a keyword (e.g. `\\th`), a borderless floating panel automatically aligns next to your text cursor:
+### 1. Modern Glassmorphic Autocomplete HUD & Inline GIF Suggestions
+When you type `\\` followed by a keyword (e.g. `\\th` or `\\haha`), a borderless floating panel automatically aligns next to your text cursor—showing matching emojis alongside animated GIF suggestions that paste directly into your active app:
 
 <p align="center">
-  <img src="Resources/Screenshots/hud_autocomplete.jpg" width="450" alt="Autocomplete HUD Panel" />
+  <img src="Resources/Screenshots/hud_autocomplete.jpg" width="420" alt="Autocomplete HUD Panel" />
+  &nbsp;&nbsp;
+  <img src="Resources/Screenshots/hud_gif_suggestions.jpg" width="420" alt="Autocomplete HUD with Inline GIF Suggestions" />
 </p>
 
-### 2. Premium "Browse All Emojis" Split-View Window
-Selecting "+ Browse all emoji..." inside the HUD panel or pressing `Ctrl+Cmd+Space` opens the advanced 3-column split view browser:
+### 2. Gboard-Style Animated GIF & Sticker Browser
+Search live GIFs and animated stickers with one-tap reaction filter chips (`Trending`, `Reactions`, `Happy`, `Love`, `Dance`, `Applause`, `OMG`, etc.), view live animated playback in the detail inspector, bind custom shortcodes, and copy directly as a pasteable GIF image or link:
+
+<p align="center">
+  <img src="Resources/Screenshots/gif_browser.jpg" width="700" alt="Swiftmoji GIF Browser" />
+</p>
+
+### 3. Premium "Browse All Emojis" Split-View Window
+Selecting "+ Browse all emojis & GIFs..." inside the HUD panel or pressing `Ctrl+Cmd+Space` opens the advanced 3-column split view browser:
 
 <p align="center">
   <img src="Resources/Screenshots/emoji_browser.png" width="700" alt="Swiftmoji Split-View Browser" />
 </p>
 
-### 3. Custom Templates & Snippets Library
+### 4. Custom Templates & Snippets Library
 Browse, search, and bind customized global shortcodes to frequently used text, signatures, and code templates:
 
 <p align="center">
   <img src="Resources/Screenshots/snippets_browser.png" width="700" alt="Snippets Browser" />
 </p>
 
-### 4. Interactive Preferences Panel
+### 5. Interactive Preferences Panel
 Quickly customize launch behaviors, trigger characters, double-key activation toggles, sound effects, and default Fitzpatrick skin tones:
 
 <p align="center">
@@ -88,14 +98,14 @@ Quickly customize launch behaviors, trigger characters, double-key activation to
 - **Glassmorphic Floating HUD Panel:** An `NSPanel` subclass configured to float over other active documents (`.statusBar` level) *without stealing keyboard focus* so you can continue typing seamlessly.
 - **Natural Keyboard Navigation:** Cycle through autocompletions using `Arrow Up` and `Arrow Down`, and confirm with `Enter` or `Tab`. Dismiss instantly by typing `Space` or pressing `Escape`.
 - **Closing Delimiter Replacement:** Instantly completes triggers as soon as you type the closing delimiter (e.g., `\\thumbsup\` or `:thumbsup:` immediately transforms to 👍).
-- **Mouse Click Interaction:** The floating HUD supports direct click gestures on both emoji listings and the "Browse all emoji..." button.
+- **Mouse Click Interaction:** The floating HUD supports direct click gestures on emoji listings, inline GIF suggestion cards, and the "Browse all emojis & GIFs..." button.
 - **Interactive Multi-Category Split-View Browser:**
   - **Emoji:** Search the database and filter by category (Smileys & People, Animals & Nature, Food & Drink, Travel & Places, Objects & Symbols).
-  - **GIFs:** Browse trending and search-based animated media collections.
+  - **GIFs & Stickers:** Gboard-style horizontal reaction chips, live Giphy GIFs & Stickers search, deterministic disk caching, animated AppKit playback, and multi-format clipboard pasting.
   - **ASCII Emoticons:** Select and copy classic text emoticons (like `¯\_(ツ)_/¯`, `(╯°□°）╯︵ ┻━┻`, `ಠ_ಠ`).
   - **Glyphs & Symbols:** Access special characters and layout symbols (`⌘`, `⌥`, `⇧`, `⌃`, ``, etc.).
   - **Snippets:** Save text and code snippets (e.g. Email signature, HTML boilerplate).
-- **Custom Shortcode Mapping Engine:** Map **any customized keyword** to emojis, symbols, ASCII faces, or snippets in the Browser (e.g. map `upvote` to `👍` or `shrug` to `¯\_(ツ)_/¯`). Typing `\\upvote` or `\\shrug` system-wide instantly inserts them!
+- **Custom Shortcode Mapping Engine:** Map **any customized keyword** to emojis, animated GIFs, symbols, ASCII faces, or snippets in the Browser (e.g. map `upvote` to `👍`, `shrug` to `¯\_(ツ)_/¯`, or `cat5` to a favorite GIF). Typing `\\upvote`, `\\shrug`, or `\\cat5` system-wide instantly inserts or pastes them!
 - **Control-Command-Space Interception:** Replaces the default basic native macOS emoji keyboard shortcut globally to slide open your premium Swiftmoji Browser instead!
 - **Sleek Custom Aesthetics:** Customized origami bird status bar item in the macOS menu bar with automatic Light and Dark mode adaptive styling.
 - **Aesthetic Preferences Panel:** Configure settings like launch at login, Fitzpatrick skin tone modifiers, sound effects toggles, and consecutive double trigger keys.
@@ -184,5 +194,5 @@ Swiftmoji/
 
 ## 🔒 Security & Privacy
 
-* **100% Offline:** Swiftmoji does not make outbound network connections for core emoji lookup or key listening. Keystrokes never leave your machine.
-* **Persistent Permissions:** Deeply signed with a developer identity so macOS remembers Accessibility privileges across restarts.
+* **Local Keystrokes:** Swiftmoji runs emoji, snippet, and keystroke detection 100% locally on your Mac with zero telemetry or logging. Only GIF search/preview queries connect to Giphy when looking up GIFs.
+* **Persistent Permissions:** Deeply signed with a developer identity so macOS remembers Accessibility privileges across restarts and updates.

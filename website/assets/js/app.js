@@ -16,11 +16,18 @@ function initScreenshotTabs() {
 
   const screenshotData = {
     hud: {
-      src: 'assets/images/hud_autocomplete.jpg',
-      alt: 'Swiftmoji Floating HUD Autocomplete Panel',
-      title: 'Glassmorphic Floating Caret HUD',
-      desc: 'Monitors keystroke events globally and floats right at your text cursor. Configured as an NSPanel at .statusBar level so it never steals keyboard focus from your active document or editor.',
-      badges: ['Non-Activating NSPanel', 'Zero Latency', 'Caret Tracking', 'Mouse & Keyboard Nav']
+      src: 'assets/images/hud_gif_suggestions.jpg',
+      alt: 'Swiftmoji Floating HUD with Emoji & GIF Suggestions',
+      title: 'Glassmorphic Floating Caret HUD + GIFs',
+      desc: 'Monitors keystroke events globally and floats right at your text cursor—showing matching emojis alongside animated GIF suggestions that paste straight into your active app.',
+      badges: ['Non-Activating NSPanel', 'Inline GIF Suggestions', 'Caret Tracking', 'Mouse & Keyboard Nav']
+    },
+    gifs: {
+      src: 'assets/images/gif_browser.jpg',
+      alt: 'Swiftmoji Gboard-Style GIF Browser',
+      title: 'Gboard-Style GIF & Sticker Browser',
+      desc: 'Browse trending GIFs and animated stickers with horizontal reaction chips, real-time Giphy search, live detail playback, custom shortcode binding, and universal macOS GIF clipboard copy.',
+      badges: ['Giphy GIFs & Stickers', 'Reaction Filter Chips', 'Animated Playback', 'Custom GIF Shortcodes']
     },
     browser: {
       src: 'assets/images/emoji_browser.png',

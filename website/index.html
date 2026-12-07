@@ -112,7 +112,7 @@
           </svg>
           <div class="text-left">
             <div class="text-xs text-purple-200 font-normal">Download for macOS</div>
-            <div class="text-sm font-bold">Swiftmoji.dmg (3.6 MB)</div>
+            <div class="text-sm font-bold">Swiftmoji.dmg (3.7 MB)</div>
           </div>
         </a>
 
@@ -122,7 +122,7 @@
           </svg>
           <div class="text-left">
             <div class="text-xs text-slate-400">Universal Archive</div>
-            <div class="text-sm font-semibold">Download .ZIP (3.2 MB)</div>
+            <div class="text-sm font-semibold">Download .ZIP (3.4 MB)</div>
           </div>
         </a>
       </div>
@@ -139,7 +139,7 @@
           <svg class="w-4 h-4 text-purple-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path>
           </svg>
-          <span>100% Offline & Private</span>
+          <span>Private Local Keystrokes</span>
         </div>
         <div class="flex items-center justify-center gap-2">
           <svg class="w-4 h-4 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -268,7 +268,11 @@
       <div class="flex flex-wrap items-center justify-center gap-2 sm:gap-3 mb-10">
         <button data-tab="hud" class="screenshot-tab px-5 py-2.5 rounded-xl text-sm font-semibold border transition-all bg-purple-600/20 border-purple-500/50 text-white flex items-center gap-2">
           <span class="text-base">🪟</span>
-          <span>Floating Caret HUD</span>
+          <span>Floating Caret HUD + GIFs</span>
+        </button>
+        <button data-tab="gifs" class="screenshot-tab px-5 py-2.5 rounded-xl text-sm font-semibold border transition-all text-slate-400 border-white/5 hover:text-white hover:bg-white/5 flex items-center gap-2">
+          <span class="text-base">🎬</span>
+          <span>GIFs & Stickers Browser</span>
         </button>
         <button data-tab="browser" class="screenshot-tab px-5 py-2.5 rounded-xl text-sm font-semibold border transition-all text-slate-400 border-white/5 hover:text-white hover:bg-white/5 flex items-center gap-2">
           <span class="text-base">📚</span>
@@ -290,11 +294,11 @@
           
           <!-- Image View with Lightbox Trigger -->
           <div class="lg:col-span-7">
-            <div class="screenshot-container relative group rounded-xl overflow-hidden border border-white/10 shadow-2xl bg-black/40 lightbox-trigger" data-src="assets/images/hud_autocomplete.jpg">
+            <div class="screenshot-container relative group rounded-xl overflow-hidden border border-white/10 shadow-2xl bg-black/40 lightbox-trigger" data-src="assets/images/hud_gif_suggestions.jpg">
               <img 
                 id="active-screenshot-img" 
-                src="assets/images/hud_autocomplete.jpg" 
-                alt="Swiftmoji Floating HUD Autocomplete Panel" 
+                src="assets/images/hud_gif_suggestions.jpg" 
+                alt="Swiftmoji Floating HUD with Emoji & GIF Suggestions" 
                 class="w-full h-auto object-contain transition-opacity duration-200"
               />
               <div class="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity flex items-end p-4 justify-between">
@@ -344,20 +348,28 @@
       </div>
 
       <!-- Additional Real Asset Thumbnails -->
-      <div class="mt-8 grid grid-cols-2 sm:grid-cols-4 gap-4 max-w-5xl mx-auto">
-        <div class="glass-panel p-3 rounded-xl border border-white/5 hover:border-purple-500/30 transition-all cursor-pointer lightbox-trigger" data-src="assets/images/hud_autocomplete.jpg">
+      <div class="mt-8 grid grid-cols-2 sm:grid-cols-5 gap-4 max-w-5xl mx-auto">
+        <div class="glass-panel p-3 rounded-xl border border-white/5 hover:border-purple-500/30 transition-all cursor-pointer lightbox-trigger" data-src="assets/images/hud_gif_suggestions.jpg">
           <div class="aspect-video overflow-hidden rounded-lg bg-black/40 mb-2">
-            <img src="assets/images/hud_autocomplete.jpg" alt="HUD Panel" class="w-full h-full object-cover">
+            <img src="assets/images/hud_gif_suggestions.jpg" alt="HUD GIF Suggestions" class="w-full h-full object-cover">
           </div>
-          <div class="text-xs font-semibold text-slate-300 truncate">1. Floating HUD</div>
-          <div class="text-[10px] text-slate-500">Caret Alignment</div>
+          <div class="text-xs font-semibold text-slate-300 truncate">1. Floating HUD + GIFs</div>
+          <div class="text-[10px] text-slate-500">Inline GIF Lookup</div>
+        </div>
+
+        <div class="glass-panel p-3 rounded-xl border border-white/5 hover:border-purple-500/30 transition-all cursor-pointer lightbox-trigger" data-src="assets/images/gif_browser.jpg">
+          <div class="aspect-video overflow-hidden rounded-lg bg-black/40 mb-2">
+            <img src="assets/images/gif_browser.jpg" alt="GIF Browser" class="w-full h-full object-cover">
+          </div>
+          <div class="text-xs font-semibold text-slate-300 truncate">2. GIFs Browser</div>
+          <div class="text-[10px] text-slate-500">Reaction Chips & Search</div>
         </div>
 
         <div class="glass-panel p-3 rounded-xl border border-white/5 hover:border-purple-500/30 transition-all cursor-pointer lightbox-trigger" data-src="assets/images/emoji_browser.png">
           <div class="aspect-video overflow-hidden rounded-lg bg-black/40 mb-2">
             <img src="assets/images/emoji_browser.png" alt="Emoji Browser" class="w-full h-full object-cover">
           </div>
-          <div class="text-xs font-semibold text-slate-300 truncate">2. Split Browser</div>
+          <div class="text-xs font-semibold text-slate-300 truncate">3. Split Browser</div>
           <div class="text-[10px] text-slate-500">Emojis & Symbols</div>
         </div>
 
@@ -365,7 +377,7 @@
           <div class="aspect-video overflow-hidden rounded-lg bg-black/40 mb-2">
             <img src="assets/images/snippets_browser.png" alt="Snippets Browser" class="w-full h-full object-cover">
           </div>
-          <div class="text-xs font-semibold text-slate-300 truncate">3. Snippets Engine</div>
+          <div class="text-xs font-semibold text-slate-300 truncate">4. Snippets Engine</div>
           <div class="text-[10px] text-slate-500">Shortcode Mapping</div>
         </div>
 
@@ -373,7 +385,7 @@
           <div class="aspect-video overflow-hidden rounded-lg bg-black/40 mb-2">
             <img src="assets/images/preferences.png" alt="Preferences" class="w-full h-full object-cover">
           </div>
-          <div class="text-xs font-semibold text-slate-300 truncate">4. Preferences</div>
+          <div class="text-xs font-semibold text-slate-300 truncate">5. Preferences</div>
           <div class="text-[10px] text-slate-500">Skin Tones & Timer</div>
         </div>
       </div>
@@ -456,9 +468,9 @@
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path>
             </svg>
           </div>
-          <h3 class="text-xl font-bold text-white mb-2">100% Offline & Private</h3>
+          <h3 class="text-xl font-bold text-white mb-2">Private Local Keystrokes</h3>
           <p class="text-slate-300 text-sm leading-relaxed">
-            Swiftmoji makes zero outbound network requests. No telemetry, no tracking, and no external servers. Your keystrokes never leave your Mac.
+            Core emoji, snippet, and keystroke processing runs 100% locally on your Mac with zero telemetry or logging. Only GIF search queries connect to Giphy when loading GIF previews.
           </p>
         </div>
 
@@ -469,9 +481,9 @@
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path>
             </svg>
           </div>
-          <h3 class="text-xl font-bold text-white mb-2">Deep Ad-Hoc Code Signed</h3>
+          <h3 class="text-xl font-bold text-white mb-2">Persistent Developer Code Signed</h3>
           <p class="text-slate-300 text-sm leading-relaxed">
-            Packaged with <code class="text-purple-300 font-mono text-xs">codesign -s - --deep</code> so macOS remembers Accessibility privileges across updates and restarts without annoying security re-prompts.
+            Deeply signed with a persistent developer identity so macOS remembers Accessibility privileges reliably across updates and restarts without annoying security re-prompts.
           </p>
         </div>
 
@@ -581,7 +593,7 @@
               </div>
               <div class="flex justify-between py-1 border-b border-white/5">
                 <span class="text-slate-500">File Size:</span>
-                <span class="text-purple-300 font-semibold">3.6 MB</span>
+                <span class="text-purple-300 font-semibold">3.7 MB</span>
               </div>
               <div class="flex justify-between py-1 border-b border-white/5">
                 <span class="text-slate-500">Architecture:</span>
@@ -622,7 +634,7 @@
               </div>
               <div class="flex justify-between py-1 border-b border-white/5">
                 <span class="text-slate-500">File Size:</span>
-                <span class="text-purple-300 font-semibold">3.2 MB</span>
+                <span class="text-purple-300 font-semibold">3.4 MB</span>
               </div>
               <div class="flex justify-between py-1 border-b border-white/5">
                 <span class="text-slate-500">Packaging:</span>
@@ -665,9 +677,9 @@
           <div class="p-3 bg-black/40 rounded-xl border border-white/5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div class="truncate">
               <span class="text-slate-500 font-semibold">Swiftmoji.dmg: </span>
-              <span class="text-slate-300 selection:bg-purple-600">7133ad3e102eac5ed7e795d95e3e0e5d9312487426d8612ef6bd871fc5dd35ba</span>
+              <span class="text-slate-300 selection:bg-purple-600">5b10813fee84d4de195470f8d7d35dd998d0ff86223ed409ed95632d5d884c5d</span>
             </div>
-            <button class="copy-btn text-purple-400 hover:text-purple-300 whitespace-nowrap text-right" data-copy="7133ad3e102eac5ed7e795d95e3e0e5d9312487426d8612ef6bd871fc5dd35ba">
+            <button class="copy-btn text-purple-400 hover:text-purple-300 whitespace-nowrap text-right" data-copy="5b10813fee84d4de195470f8d7d35dd998d0ff86223ed409ed95632d5d884c5d">
               Copy Hash
             </button>
           </div>
@@ -675,9 +687,9 @@
           <div class="p-3 bg-black/40 rounded-xl border border-white/5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div class="truncate">
               <span class="text-slate-500 font-semibold">Swiftmoji-macOS.zip: </span>
-              <span class="text-slate-300 selection:bg-purple-600">edf451fbae612524803324a0210c15ab7d9ccff774c760d65a637d07da98071e</span>
+              <span class="text-slate-300 selection:bg-purple-600">f02c01150e67fd561a1f7f401446da55bdd65e2ce01b1ae5ebfdcfe4ef579fe1</span>
             </div>
-            <button class="copy-btn text-purple-400 hover:text-purple-300 whitespace-nowrap text-right" data-copy="edf451fbae612524803324a0210c15ab7d9ccff774c760d65a637d07da98071e">
+            <button class="copy-btn text-purple-400 hover:text-purple-300 whitespace-nowrap text-right" data-copy="f02c01150e67fd561a1f7f401446da55bdd65e2ce01b1ae5ebfdcfe4ef579fe1">
               Copy Hash
             </button>
           </div>
@@ -715,7 +727,7 @@
             </span>
           </summary>
           <p class="mt-4 text-sm text-slate-300 leading-relaxed border-t border-white/5 pt-4">
-            Never. Swiftmoji operates 100% locally on your Mac. It contains zero network libraries, no analytics, and makes no outbound network connections whatsoever. All shortcode conversions and custom mappings happen entirely in-memory on your device.
+            Never. Core keystroke listening, emoji autocomplete, and custom snippet mappings execute 100% locally on your Mac with zero telemetry or logging. Outbound requests are only made to Giphy when searching or loading GIF previews.
           </p>
         </details>
 

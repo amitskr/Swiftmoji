@@ -146,8 +146,10 @@ class KeyboardManager {
                         currentQuery = ""
                         selectedIndex = 0
                         matches = []
+                        gifMatches = []
                         lastTypedChar = "" // Reset
-                        
+
+                        filterEmojis()
                         detectCaretPositionAsync()
                     } else {
                         // First trigger key typed. Save state.
@@ -161,7 +163,8 @@ class KeyboardManager {
                     selectedIndex = 0
                     matches = []
                     gifMatches = []
-                    
+
+                    filterEmojis()
                     detectCaretPositionAsync()
                 }
                 return false // Let trigger character propagate to doc
@@ -173,8 +176,8 @@ class KeyboardManager {
         } else {
             // Active tracking session
             
-            // If the user types the closing trigger and we have a valid selection, complete it!
-            if chars == triggerCharacter && (!matches.isEmpty || !gifMatches.isEmpty) {
+            // If the user types the closing trigger after a query and we have a valid selection, complete it!
+            if chars == triggerCharacter && !currentQuery.isEmpty && (!matches.isEmpty || !gifMatches.isEmpty) {
                 insertSelectedEmoji()
                 return true // Swallow the trigger and insert
             }
@@ -217,7 +220,7 @@ class KeyboardManager {
             // Only allow standard shortcode characters (alphanumeric, underscore, plus, minus)
             if let firstChar = chars.first {
                 let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "_+-"))
-                if allowed.contains(UnicodeScalar(String(firstChar))!) {
+                if firstChar.unicodeScalars.allSatisfy({ allowed.contains($0) }) {
                     currentQuery.append(firstChar)
                     filterEmojis()
                     return false // Let character propagate to text editor
@@ -334,19 +337,29 @@ class KeyboardManager {
             // Limit to 4 matches for clean HUD layout
             matches = Array(matches.prefix(4))
             
-            // 1. Instant local suggestion (fast response)
-            gifMatches = GifService.shared.getQuickSuggestions(for: lowerQuery, limit: 3)
+            // 1. Instant local + custom GIF shortcut suggestions (fast response)
+            let customGifs = GifService.shared.getCustomShortcutMatches(for: lowerQuery)
+            let quickGifs = GifService.shared.getQuickSuggestions(for: lowerQuery, limit: 3)
+            var mergedGifs = customGifs
+            for g in quickGifs where !mergedGifs.contains(where: { $0.id == g.id }) {
+                mergedGifs.append(g)
+            }
+            gifMatches = Array(mergedGifs.prefix(3))
             selectedIndex = 0
             updateUI()
             
-            // 2. Asynchronous live search from Tenor + Giphy with slight debounce (150ms)
+            // 2. Asynchronous live search from Giphy with slight debounce (150ms)
             let workItem = DispatchWorkItem { [weak self] in
                 guard let self = self, self.isTracking, self.currentQuery.lowercased() == lowerQuery else { return }
                 
                 GifService.shared.searchGifs(query: lowerQuery, provider: .all) { [weak self] liveResults in
                     guard let self = self, self.isTracking, self.currentQuery.lowercased() == lowerQuery else { return }
                     
-                    let topResults = Array(liveResults.prefix(3))
+                    var combined = GifService.shared.getCustomShortcutMatches(for: lowerQuery)
+                    for g in liveResults where !combined.contains(where: { $0.id == g.id }) {
+                        combined.append(g)
+                    }
+                    let topResults = Array(combined.prefix(3))
                     if !topResults.isEmpty {
                         self.gifMatches = topResults
                         // Preserve selection index if already browsing
@@ -402,18 +415,42 @@ class KeyboardManager {
     
     private func typeString(_ string: String) {
         let source = CGEventSource(stateID: .hidSystemState)
-        let utf16Chars = Array(string.utf16)
-        
-        if let eventDown = CGEvent(keyboardEventSource: source, virtualKey: 0, keyDown: true) {
-            var tempChars = utf16Chars
-            eventDown.keyboardSetUnicodeString(stringLength: tempChars.count, unicodeString: &tempChars)
-            eventDown.post(tap: .cgSessionEventTap)
-        }
-        
-        if let eventUp = CGEvent(keyboardEventSource: source, virtualKey: 0, keyDown: false) {
-            var tempChars = utf16Chars
-            eventUp.keyboardSetUnicodeString(stringLength: tempChars.count, unicodeString: &tempChars)
-            eventUp.post(tap: .cgSessionEventTap)
+        let lines = string.components(separatedBy: "\n")
+
+        for (lineIndex, line) in lines.enumerated() {
+            if !line.isEmpty {
+                let utf16Chars = Array(line.utf16)
+                let chunkSize = 16 // CGEvent.keyboardSetUnicodeString truncates strings over ~20 UTF-16 units
+                var offset = 0
+                while offset < utf16Chars.count {
+                    let end = min(offset + chunkSize, utf16Chars.count)
+                    var chunk = Array(utf16Chars[offset..<end])
+
+                    if let eventDown = CGEvent(keyboardEventSource: source, virtualKey: 0, keyDown: true) {
+                        eventDown.keyboardSetUnicodeString(stringLength: chunk.count, unicodeString: &chunk)
+                        eventDown.post(tap: .cgSessionEventTap)
+                    }
+                    if let eventUp = CGEvent(keyboardEventSource: source, virtualKey: 0, keyDown: false) {
+                        eventUp.keyboardSetUnicodeString(stringLength: chunk.count, unicodeString: &chunk)
+                        eventUp.post(tap: .cgSessionEventTap)
+                    }
+                    offset = end
+                    if offset < utf16Chars.count {
+                        Thread.sleep(forTimeInterval: 0.002)
+                    }
+                }
+            }
+
+            if lineIndex < lines.count - 1 {
+                let returnKey: CGKeyCode = 36
+                if let retDown = CGEvent(keyboardEventSource: source, virtualKey: returnKey, keyDown: true) {
+                    retDown.post(tap: .cgSessionEventTap)
+                }
+                if let retUp = CGEvent(keyboardEventSource: source, virtualKey: returnKey, keyDown: false) {
+                    retUp.post(tap: .cgSessionEventTap)
+                }
+                Thread.sleep(forTimeInterval: 0.002)
+            }
         }
     }
     
