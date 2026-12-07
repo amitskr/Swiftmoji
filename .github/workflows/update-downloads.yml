@@ -1,0 +1,49 @@
+name: Update Download Counter Badge
+
+on:
+  schedule:
+    - cron: '0 */6 * * *'
+  release:
+    types: [published, edited, deleted]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update-downloads:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Compute total downloads with baseline offset
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE_OFFSET: '100'
+        run: |
+          TOTAL_GH=$(gh api "repos/${{ github.repository }}/releases" --paginate --jq '[.[].assets[].download_count] | add // 0')
+          TOTAL=$((BASE_OFFSET + TOTAL_GH))
+          echo "GitHub downloads: ${TOTAL_GH}, Total with offset (${BASE_OFFSET}): ${TOTAL}"
+
+          cat <<EOF > .github/badges/downloads.json
+          {
+            "schemaVersion": 1,
+            "label": "downloads",
+            "message": "${TOTAL}",
+            "color": "8b5cf6",
+            "cacheSeconds": 3600
+          }
+          EOF
+
+      - name: Commit updated badge JSON
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if ! git diff --quiet .github/badges/downloads.json; then
+            git add .github/badges/downloads.json
+            git commit -m "chore: update downloads counter badge"
+            git push
+          else
+            echo "Download count unchanged."
+          fi

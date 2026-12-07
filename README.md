@@ -11,7 +11,7 @@
 <p align="center">
   <img src="https://img.shields.io/badge/Platform-macOS%2011.0%2B-blue?logo=apple" alt="macOS 11.0+" />
   <a href="https://github.com/amitskr/Swiftmoji/releases"><img src="https://img.shields.io/github/v/release/amitskr/Swiftmoji?include_prereleases&sort=semver&label=release" alt="Latest release" /></a>
-  <a href="https://github.com/amitskr/Swiftmoji/releases"><img src="https://img.shields.io/github/downloads/amitskr/Swiftmoji/total?label=downloads&color=8b5cf6&cacheSeconds=3600" alt="Total downloads" /></a>
+  <a href="https://github.com/amitskr/Swiftmoji/releases"><img src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/amitskr/Swiftmoji/main/.github/badges/downloads.json" alt="Total downloads" /></a>
   <img src="https://img.shields.io/badge/Architecture-Apple%20Silicon%20(M1--M5)-purple" alt="Apple Silicon Native" />
   <img src="https://img.shields.io/badge/Language-Swift%20%2F%20SwiftUI-orange?logo=swift" alt="Swift & SwiftUI" />
   <img src="https://img.shields.io/badge/Privacy-Local%20Keystrokes-success" alt="Local Keystroke Engine" />

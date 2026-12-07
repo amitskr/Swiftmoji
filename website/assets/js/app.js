@@ -4,6 +4,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initLightbox();
   initSimulator();
   initClipboard();
+  initDownloadCounter();
 });
 
 // 1. Screenshot Showcase Tabs
@@ -322,4 +323,26 @@ function initClipboard() {
       }
     });
   });
+}
+
+// 5. Live GitHub Release Download Counter (with 100 baseline offset)
+function initDownloadCounter() {
+  const counterEl = document.getElementById('live-download-count');
+  if (!counterEl) return;
+
+  const BASE_OFFSET = 100;
+
+  fetch('https://api.github.com/repos/amitskr/Swiftmoji/releases')
+    .then(res => (res.ok ? res.json() : null))
+    .then(releases => {
+      if (!Array.isArray(releases)) return;
+      const ghDownloads = releases.reduce((total, rel) => {
+        const assets = Array.isArray(rel.assets) ? rel.assets : [];
+        return total + assets.reduce((sum, a) => sum + (a.download_count || 0), 0);
+      }, 0);
+      counterEl.textContent = (BASE_OFFSET + ghDownloads).toLocaleString();
+    })
+    .catch(() => {
+      // Keep default baseline count if offline or rate-limited
+    });
 }
